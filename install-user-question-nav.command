@@ -126,7 +126,7 @@ update_patch_yml() {
       process.exit(0);
     }
 
-    const entry = '\n# dsh-user-question-nav 挂载（由 install.command 自动添加）\n- insert:\n    - id: user-question-nav\n      name: '\"'\"'dsh-user-question-nav'\"'\"'\n      config: {}\n';
+    const entry = '\n# dsh-user-question-nav 挂载（由 install.command 自动添加）\n- insert:\n    - id: user-question-nav\n      name: dsh-user-question-nav\n      config: {}\n';
 
     if (/^\s*\[\]\s*$/m.test(content)) {
       content = content.replace(/^\s*\[\]\s*$/m, entry.trimStart());

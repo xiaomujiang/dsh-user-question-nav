@@ -1,8 +1,8 @@
 {
   "id": "dsh-external/dsh-user-question-nav",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "main": "./lib/index.js",
-  "description": "在对话中快速定位上一个/下一个用户问题，点击按钮自动滚动到对应位置",
+  "description": "ChatGPT 风格问题导航：胶囊轨道 + 刻度尺 + 贴边抽屉目录，悬停展开全部问题，搜索过滤一键跳转",
   "engines": {
     "dsh": ">=0.0.1"
   },
