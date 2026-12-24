@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>dsh-user-question-nav · 端到端自检</title>
+<style>
+  :root{
+    --dsw-alias-bg-base:#fff; --dsw-alias-bg-layer-1:#f3f5fb;
+    --dsw-alias-border-l1:rgba(44,58,115,.15); --dsw-alias-border-l2:rgba(44,58,115,.22);
+    --dsw-alias-label-primary:#1d2539; --dsw-alias-label-secondary:#3e4b6d;
+    --dsw-alias-label-tertiary:#5f6e93; --dsw-alias-label-dimmed:#909dbb;
+    --dsw-alias-state-business-primary:#4a5fa8;
+    --dsw-alias-button-floating-fill:#fff; --dsw-alias-button-floating-hover:#e9edf7;
+    --dsw-alias-interactive-bg-hover:rgba(74,95,168,.08);
+    --dsw-alias-scrollbar-bg-l2:#d8dfec;
+    --dsw-shadow-lv2:0 4px 14px rgba(28,37,70,.13); --dsw-shadow-lv3:0 12px 32px rgba(28,37,70,.18);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#eef1f9;color:var(--dsw-alias-label-primary);padding:20px 0 60px;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+  .frame{width:1000px;margin:0 auto}
+  h1{font-size:15px;margin-bottom:10px}
+  #log{background:#fff;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;
+    padding:10px 14px;font:12px/1.85 ui-monospace,SFMono-Regular,Menlo,monospace;margin-bottom:14px}
+  #log .ok{color:#2e8e52} #log .bad{color:#c00000;font-weight:700}
+  #stage{position:relative;width:1000px;height:660px;background:#fff;border:1px solid var(--dsw-alias-border-l1);
+    border-radius:16px;overflow:hidden}
+  [data-conversation-scroll]{position:absolute;inset:0;overflow-y:auto}
+  [data-chat-flow]{width:640px;margin:0 auto;padding:32px 0 60px;display:flex;flex-direction:column;gap:24px}
+  .u{align-self:flex-end;max-width:80%;background:#dce3f7;border-radius:14px 14px 4px 14px;
+    padding:10px 14px;font-size:14px;line-height:1.6}
+  .a{font-size:14px;line-height:1.8;color:var(--dsw-alias-label-secondary)}
+</style>
+</head>
+<body>
+<div class="frame">
+  <h1>dsh-user-question-nav · 端到端自检（加载 lib/client.js 真实产物）</h1>
+  <div id="log">running…</div>
+  <div id="stage">
+    <div data-conversation-scroll id="sp1"></div>
+  </div>
+</div>
+
+<script>
+// 最小 __ModuleLoader__：模拟 DSH 的客户端模块装载器
+window.__ModuleLoader__ = {
+  load: function (entry) {
+    var mod = entry.factory(function () { return {} })
+    window.__uqModule = mod
+  },
+}
+</script>
+<script src="../lib/client.js"></script>
+<script>
+(function () {
+  const logEl = document.getElementById('log')
+  const lines = []
+  let failures = 0
+
+  function check(name, pass, detail) {
+    if (!pass) failures++
+    lines.push((pass ? '<span class="ok">✓</span> ' : '<span class="bad">✗</span> ') +
+      name + (detail ? ' — ' + detail : ''))
+    logEl.innerHTML = lines.join('<br>')
+    document.title = (failures === 0 ? 'ALL PASS' : failures + ' FAILED') +
+      ' :: ' + lines.map(l => l.replace(/<[^>]*>/g, '')).join(' || ')
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+  // ── 构造对话内容：8 个问题，问题之间隔着很长的回答 ──────────────────────
+  const QUESTIONS = [
+    '绿色金融的定义、功能和作用是什么？',
+    '企业可以拿银行融来的钱投向符合绿色要求的项目吗？',
+    '我是一家香港公司，要在境外做绿色金融，需要哪些认证？',
+    '绿色金融的各类产品有什么区别，哪种适合我？',
+    '我希望通过绿色金融这个业务，降低我的融资成本。',
+    '这笔融资是新增额度，还是转换、占用原有额度？',
+    '请说明资金用途：经营周转、偿还旧债，还是具体项目？',
+    '比较净成本与新增可用资金，再决定是否投入认证。',
+  ]
+
+  function fill(port) {
+    const flow = document.createElement('div')
+    flow.setAttribute('data-chat-flow', '')
+    QUESTIONS.forEach((q, i) => {
+      const u = document.createElement('div')
+      u.className = 'u'
+      u.setAttribute('data-chat-flow-kind', 'user')
+      u.textContent = q
+      const a = document.createElement('div')
+      a.className = 'a'
+      a.setAttribute('data-chat-flow-kind', 'assistant')
+      a.textContent = '回答 ' + (i + 1) + '：' + '这是一段用来把对话撑长的说明文字。'.repeat(14)
+      flow.append(u, a)
+    })
+    port.appendChild(flow)
+    return flow
+  }
+
+  function fire(el, type) {
+    el.dispatchEvent(new MouseEvent(type, { bubbles: false }))
+  }
+
+  window.addEventListener('load', async () => {
+    await sleep(80)
+
+    // 装载插件
+    const mod = window.__uqModule
+    check('1 产物被 __ModuleLoader__ 装载', !!mod && typeof mod.apply === 'function',
+      mod ? Object.keys(mod).join(',') : 'null')
+
+    let cleanup = null
+    const ctx = { effect: cb => { cleanup = cb() } }
+
+    // 挂载前先把对话内容放好
+    const stage = document.getElementById('stage')
+    const sp1 = document.getElementById('sp1')
+    fill(sp1)
+
+    mod.apply(ctx)
+    await sleep(120)
+
+    const root = document.querySelector('[data-user-question-nav]')
+    check('2 根节点挂到 body', !!root)
+
+    const ticks = root.querySelectorAll('.uq-tick')
+    const rows = root.querySelectorAll('.uq-row')
+    check('3 刻度数 = 用户问题数', ticks.length === QUESTIONS.length,
+      ticks.length + ' / ' + QUESTIONS.length)
+    check('4 目录行数 = 用户问题数', rows.length === QUESTIONS.length,
+      rows.length + ' / ' + QUESTIONS.length)
+    check('5 问题原文进入目录行',
+      rows[2] && rows[2].querySelector('span').textContent === QUESTIONS[2],
+      rows[2] ? rows[2].querySelector('span').textContent : 'n/a')
+    check('6 序号补零', rows[0] && rows[0].querySelector('em').textContent === '01',
+      rows[0] ? rows[0].querySelector('em').textContent : 'n/a')
+
+    // ── 几何 ─────────────────────────────────────────────────────────────
+    // 日志在长高，会把 stage 往下推；等一轮位置漂移兜底（1s）再量
+    await sleep(1400)
+
+    const rail = root.querySelector('.uq-rail')
+    const drawer = root.querySelector('.uq-drawer')
+    const spRect = sp1.getBoundingClientRect()
+    const wantRight = Math.max(0, window.innerWidth - spRect.right)
+    const drawerRight = parseFloat(drawer.style.right)
+    const railRight = parseFloat(rail.style.right)
+    check('7 抽屉贴对话区右缘', Math.abs(drawerRight - wantRight) < 1.5,
+      'drawer.right=' + drawerRight + ' 期望=' + wantRight)
+    check('8 轨道在抽屉内侧 12px', Math.abs(railRight - (wantRight + 12)) < 1.5,
+      'rail.right=' + railRight)
+    check('9 轨道垂直居中于对话区',
+      Math.abs((parseFloat(rail.style.top) - (spRect.top + spRect.height / 2))) < 1.5,
+      'rail.top=' + rail.style.top)
+    check('10 抽屉高度 = 对话区 84%',
+      Math.abs(parseFloat(drawer.style.height) - spRect.height * 0.84) < 1.5,
+      drawer.style.height)
+    const pitch = parseFloat(ticks[0].style.height)
+    check('11 刻度中心距在 4–13px 之间', pitch >= 4 && pitch <= 13, pitch + 'px')
+
+    // ── 悬停停留 ─────────────────────────────────────────────────────────
+    const upBtn = root.querySelector('[data-uq-step="-1"]')
+    const downBtn = root.querySelector('[data-uq-step="1"]')
+    const isOpen = () => drawer.hasAttribute('data-open')
+    const ticksBox = root.querySelector('.uq-ticks')
+
+    fire(upBtn, 'mouseenter')
+    await sleep(1200)
+    check('12 悬浮箭头不展开目录', !isOpen())
+
+    fire(ticksBox, 'mouseenter')
+    check('13 悬浮刻度 立即不展开（有停留时间）', !isOpen())
+    await sleep(1150)
+    check('14 停留满 1 秒后展开', isOpen())
+
+    // 快速扫过
+    root.querySelector('.uq-drawer').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))
+    await sleep(300)
+    fire(ticksBox, 'mouseenter')
+    await sleep(400)
+    fire(ticksBox, 'mouseleave')
+    await sleep(1200)
+    check('15 快速扫过（停 400ms）不展开', !isOpen())
+
+    // ── 抽屉开着时箭头仍然可点 ───────────────────────────────────────────
+    fire(ticksBox, 'mouseenter')
+    await sleep(1150)
+    check('16 重新展开成功', isOpen())
+
+    const r = upBtn.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    check('17 抽屉开着时箭头位置命中箭头（轨道压在抽屉上）',
+      hit === upBtn || upBtn.contains(hit),
+      hit ? (hit.className || hit.tagName) : 'null')
+
+    // ── 跳转 ─────────────────────────────────────────────────────────────
+    // 前面几条问题离顶部很近，居中会被 clamp 到 0，所以往下点 3 次再看位移
+    let moved = false
+    for (let i = 0; i < 3 && !moved; i++) {
+      const b = sp1.scrollTop
+      downBtn.click()
+      await sleep(700)
+      if (sp1.scrollTop > b) moved = true
+    }
+    check('18 点下箭头 → 滚动位置前移', moved && sp1.scrollTop > 0,
+      'scrollTop=' + sp1.scrollTop.toFixed(0))
+    check('19 点完箭头后抽屉仍开着', isOpen())
+
+    const beforeRow = sp1.scrollTop
+    rows[rows.length - 1].click()
+    await sleep(1100)
+    check('20 点目录最后一行 → 滚到对话末尾附近',
+      sp1.scrollTop > beforeRow && sp1.scrollTop > sp1.scrollHeight - sp1.clientHeight - 400,
+      'scrollTop=' + sp1.scrollTop.toFixed(0) + ' max=' + (sp1.scrollHeight - sp1.clientHeight).toFixed(0))
+
+    const dimmed = b => b.hasAttribute('data-dim')
+    check('21 最后一条时下箭头变灰但仍可点',
+      dimmed(downBtn) && !downBtn.disabled, 'data-dim=' + dimmed(downBtn))
+    check('22 最后一条时上箭头正常', !dimmed(upBtn))
+
+    upBtn.click()
+    await sleep(500)
+    check('23 点上箭头 → 回到中间某条，下箭头恢复', !downBtn.hasAttribute('data-dim'))
+
+    // 第一条边界（用 scrollTo auto 取消上一步没跑完的平滑滚动）
+    const preTop = sp1.scrollTop
+    sp1.scrollTo({ top: 0, behavior: 'auto' })
+    await sleep(300)
+    sp1.dispatchEvent(new Event('scroll'))
+    await sleep(400)
+    const curIdx = Array.from(ticks).findIndex(t => t.hasAttribute('data-cur'))
+    check('24 滚到顶时上箭头变灰', upBtn.hasAttribute('data-dim'),
+      '#23 后 scrollTop=' + preTop.toFixed(0) + ' → ' + sp1.scrollTop.toFixed(0) +
+      ' 当前刻度=' + curIdx)
+
+    // 边界点击：不出目录，出气泡提示
+    upBtn.click()
+    await sleep(200)
+    const toast = root.querySelector('[data-uq-toast]')
+    check('25 在第一条点上箭头 → 弹气泡提示而不是乱跳',
+      toast.hasAttribute('data-show') && toast.textContent.indexOf('第一个') >= 0,
+      'toast=' + JSON.stringify(toast.textContent))
+
+    // ── 搜索过滤 ─────────────────────────────────────────────────────────
+    const search = root.querySelector('.uq-search')
+    search.value = '成本'
+    search.dispatchEvent(new Event('input'))
+    const visible = Array.from(rows).filter(x => x.style.display !== 'none').length
+    check('26 搜索「成本」筛出行数正确',
+      visible === QUESTIONS.filter(q => q.includes('成本')).length,
+      'visible=' + visible)
+    const cnt = root.querySelector('[data-uq-count]').textContent
+    check('27 计数文案切到「筛出」', cnt.indexOf('筛出') === 0, cnt)
+    search.value = ''
+    search.dispatchEvent(new Event('input'))
+    check('28 清空搜索恢复全部',
+      Array.from(rows).every(x => x.style.display !== 'none'))
+
+    // ── 会话切换 ─────────────────────────────────────────────────────────
+    const sp1Parent = sp1.parentElement
+    sp1.remove()
+    await sleep(60)
+    const sp2 = document.createElement('div')
+    sp2.setAttribute('data-conversation-scroll', '')
+    sp2.id = 'sp2'
+    fill(sp2).querySelectorAll('[data-chat-flow-kind="user"]')[0].textContent = '新会话的第一个问题'
+    sp1Parent.appendChild(sp2)
+    await sleep(900)
+    const ticks2 = root.querySelectorAll('.uq-tick')
+    check('29 会话切换后重新挂到新容器', ticks2.length === QUESTIONS.length,
+      'ticks=' + ticks2.length)
+    check('30 新容器位置已校准',
+      Math.abs(parseFloat(drawer.style.right) -
+        Math.max(0, window.innerWidth - sp2.getBoundingClientRect().right)) < 1.5)
+
+    // ── 位置漂移：对话区上方插入内容，轨道 / 抽屉应该跟着走 ───────────────
+    const spacer = document.createElement('div')
+    spacer.style.height = '90px'
+    document.querySelector('.frame').insertBefore(spacer, document.getElementById('stage'))
+    await sleep(1400)
+    const spRect2 = sp2.getBoundingClientRect()
+    check('31 对话区整体位移后轨道跟着走',
+      Math.abs(parseFloat(rail.style.top) - (spRect2.top + spRect2.height / 2)) < 1.5,
+      'rail.top=' + rail.style.top + ' 期望=' + (spRect2.top + spRect2.height / 2).toFixed(1))
+    check('32 位移后抽屉高度仍正确',
+      Math.abs(parseFloat(drawer.style.height) - spRect2.height * 0.84) < 1.5,
+      drawer.style.height)
+
+    // ── 离开对话面板（插件 / 插件市场主面板）──────────────────────────────
+    // 全局面板挂载时整个 [data-conversation-scroll] 会被卸载；导航必须跟着
+    // 隐藏并清空，不能把上一个会话的问题目录留在插件页上。
+    const sp2Parent = sp2.parentElement
+    sp2.remove()
+    await sleep(200)
+    check('33 离开对话面板后隐藏导航',
+      getComputedStyle(root).display === 'none',
+      'display=' + getComputedStyle(root).display)
+    check('34 隐藏时清空旧刻度与目录行',
+      root.querySelectorAll('.uq-tick').length === 0 &&
+      root.querySelectorAll('.uq-row').length === 0,
+      'ticks=' + root.querySelectorAll('.uq-tick').length +
+      ' rows=' + root.querySelectorAll('.uq-row').length)
+
+    const sp3 = document.createElement('div')
+    sp3.setAttribute('data-conversation-scroll', '')
+    sp3.id = 'sp3'
+    sp2Parent.appendChild(sp3)
+    fill(sp3)
+    await sleep(800)
+    check('35 回到对话面板后重新显示并挂载',
+      getComputedStyle(root).display !== 'none' &&
+      root.querySelectorAll('.uq-tick').length === QUESTIONS.length,
+      'display=' + getComputedStyle(root).display +
+      ' ticks=' + root.querySelectorAll('.uq-tick').length)
+
+    // ── 清理 ─────────────────────────────────────────────────────────────
+    if (typeof cleanup === 'function') cleanup()
+    await sleep(60)
+    check('36 卸载后根节点被移除',
+      !document.querySelector('[data-user-question-nav]'))
+  })
+})()
+</script>
+</body>
+</html>

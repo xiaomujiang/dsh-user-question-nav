@@ -64,6 +64,10 @@ const CSS = `
   z-index: 8;
   pointer-events: none;
 }
+/* 只在挂到对话滚动容器后才显示；切到插件等全局面板时不能留下旧轨道 */
+[${ROOT_ATTR}]:not([data-attached]) {
+  display: none;
+}
 [${ROOT_ATTR}] .uq-rail {
   position: absolute;
   display: flex;
@@ -667,7 +671,11 @@ export function apply(ctx: { effect: (cb: () => () => void) => void }): void {
     const sp = scrollport
     if (!sp) return
     const rect = sp.getBoundingClientRect()
-    if (rect.width === 0 && rect.height === 0) return
+    if (rect.width === 0 || rect.height === 0) {
+      root.removeAttribute('data-attached')
+      return
+    }
+    root.setAttribute('data-attached', '')
     lastRect = { top: rect.top, right: rect.right, height: rect.height }
     const rightGap = Math.max(0, window.innerWidth - rect.right)
     railEl.style.right = `${rightGap + NAV_GAP}px`
@@ -788,6 +796,7 @@ export function apply(ctx: { effect: (cb: () => () => void) => void }): void {
 
     scrollport = sp
     signature = ''
+    root.setAttribute('data-attached', '')
     layout()
 
     onScroll = () => queueSync()
@@ -833,6 +842,8 @@ export function apply(ctx: { effect: (cb: () => () => void) => void }): void {
     scrollport = null
     items = []
     signature = ''
+    root.removeAttribute('data-attached')
+    clearTimers()
     closeDrawer()
     ticksEl.replaceChildren()
     rowsEl.replaceChildren()
@@ -857,8 +868,10 @@ export function apply(ctx: { effect: (cb: () => () => void) => void }): void {
 
   const observer = new MutationObserver(() => {
     if (!document.body.contains(root) || !scrollport || !scrollport.isConnected) {
-      // 会话切换：旧滚动容器断开 → 重挂；没挂上就重启轮询等新的
-      if (!tryAttach() || !scrollport || !scrollport.isConnected) startPolling()
+      // 会话切换 / 离开对话面板：先卸掉旧导航（避免把旧目录留在插件页等
+      // 非对话界面上），再重挂；没挂上就重启轮询等新的。
+      detach()
+      if (!tryAttach()) startPolling()
     } else {
       watchFlow()
     }
