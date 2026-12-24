@@ -1,6 +1,6 @@
 {
   "id": "dsh-external/dsh-user-question-nav",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "main": "./lib/index.js",
   "description": "ChatGPT 风格问题导航：胶囊轨道 + 刻度尺 + 贴边抽屉目录，悬停展开全部问题，搜索过滤一键跳转",
   "engines": {

@@ -1,6 +1,6 @@
 {
   "name": "dsh-user-question-nav",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "ChatGPT 风格问题导航：胶囊轨道 + 刻度尺 + 贴边抽屉目录，悬浮 1 秒展开全部问题，搜索过滤 + 一键跳转",
   "keywords": [
     "dsh",
